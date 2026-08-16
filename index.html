@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medic Alchemy — BNI Feature</title>
+<meta name="description" content="Medic Alchemy: reliable healthcare supply and distribution. Three referral situations — monthly medication, alternative supplier, and centralized purchasing for group clinics.">
+<link rel="icon" href="assets/favicon.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --amber:#F7941D; --amber-lo:#C97612;
+  --indigo:#2E3192; --slate:#1B1D4D;
+  --ink:#221317;            /* sampled seam colour of the 1080p master's final frame */
+  --paper:#F4F1EA;
+  --display:"Fraunces",Georgia,serif;
+  --body:"Inter",system-ui,sans-serif;
+  --pad:clamp(24px,6vw,110px);
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:auto}
+/* Lenis smooth-scroll */
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
+.lenis.lenis-stopped{overflow:hidden}
+body{margin:0;background:var(--ink);color:var(--paper);font-family:var(--body);
+  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1,h2,h3{font-family:var(--display);font-weight:300;margin:0;line-height:1.02;letter-spacing:-.02em}
+p{margin:0}
+img{display:block;max-width:100%}
+
+/* ---------- loader ---------- */
+#loader{position:fixed;inset:0;z-index:200;background:var(--ink);display:grid;place-items:center;
+  transition:opacity .8s var(--ease)}
+#loader.gone{opacity:0;pointer-events:none}
+#loader .lw{width:min(320px,60vw);text-align:center}
+#loader .bar{height:1px;background:rgb(244 241 234 / .18);margin-top:18px;overflow:hidden}
+#loader .bar i{display:block;height:100%;width:0;background:var(--amber);transition:width .25s linear}
+#loader .pct{font-size:11px;letter-spacing:.28em;color:rgb(244 241 234 / .5);font-variant-numeric:tabular-nums}
+#loader .nm{font-family:var(--display);font-size:26px;letter-spacing:.04em}
+
+/* ---------- film ---------- */
+#film{height:620vh;position:relative}
+#sticky{position:sticky;top:0;height:100vh;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#grain{position:absolute;inset:0;pointer-events:none;opacity:.06;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='.6'/></svg>")}
+/* Vignette opacity is driven from JS, not fixed. The film opens at mean luminance ~27/255
+   and only reaches ~55 by frame 60; a full-strength vignette over that crushes the opening
+   to black. It eases in as the film brightens. */
+#vig{position:absolute;inset:0;pointer-events:none;opacity:.22;
+  background:radial-gradient(72% 62% at 50% 46%,transparent 40%,rgb(6 4 10 / .72) 100%)}
+
+/* chrome over footage — white + shadow + scrim, never a blend mode */
+.chrome{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;align-items:center;
+  justify-content:space-between;padding:22px var(--pad);color:#fff}
+.chrome::before{content:"";position:absolute;inset:0 0 auto 0;height:220%;z-index:-1;
+  background:linear-gradient(to bottom,rgb(6 4 10 / .66),rgb(6 4 10 / 0))}
+.chrome .mk{display:flex;align-items:center;gap:11px;text-decoration:none;color:#fff}
+.chrome .mk img{width:26px;filter:drop-shadow(0 1px 10px rgb(0 0 0 / .5))}
+.chrome .mk b{font-size:11px;letter-spacing:.2em;text-transform:uppercase;font-weight:600;
+  text-shadow:0 1px 22px rgb(0 0 0 / .55)}
+.depth{font-size:11px;letter-spacing:.2em;font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 22px rgb(0 0 0 / .55);color:rgb(255 255 255 / .82)}
+.depth b{color:var(--amber);font-weight:600}
+
+/* beats */
+.beat{position:absolute;left:var(--pad);max-width:min(38ch,48vw);opacity:0;transform:translateY(18px);
+  transition:opacity .7s var(--ease),transform .7s var(--ease)}
+.beat.on{opacity:1;transform:none}
+.beat::before{content:"";position:absolute;z-index:-1;inset:-80% -30% -80% -20%;
+  background:radial-gradient(58% 56% at 24% 50%,rgb(6 3 12 / .78),rgb(6 3 12 / .44) 46%,transparent 78%)}
+.beat .n{font-size:10px;letter-spacing:.3em;color:var(--amber);display:block;margin-bottom:14px}
+.beat h2{font-size:clamp(25px,3.4vw,46px);color:#fff;line-height:1.06}
+.beat p{margin-top:16px;font-size:clamp(14px,1.35vw,17px);line-height:1.6;color:rgb(244 241 234 / .74)}
+#b1{top:24vh} #b2{top:28vh} #b3{top:26vh}
+
+.hero{position:absolute;left:var(--pad);right:var(--pad);bottom:clamp(52px,9vh,110px)}
+.hero .eyebrow{font-size:10px;letter-spacing:.34em;color:rgb(255 255 255 / .66);margin-bottom:20px}
+.hero h1{font-size:clamp(30px,4.8vw,66px);color:#fff;font-weight:300;max-width:20ch;line-height:1.04}
+.hero h1 em{font-style:italic;color:var(--amber)}
+.hero .sub{margin-top:22px;font-size:clamp(15px,1.5vw,19px);line-height:1.55;
+  color:rgb(244 241 234 / .76);max-width:52ch}
+.hero .tags{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.hero .tags span{border:1px solid rgb(255 255 255 / .28);border-radius:999px;padding:8px 16px;
+  font-size:12px;font-weight:500;color:#fff}
+.hero .tags span:first-child{background:var(--amber);color:#1a1206;border-color:var(--amber)}
+.cue{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:9px;
+  letter-spacing:.32em;color:rgb(255 255 255 / .5);animation:bob 2.6s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,6px)}}
+
+/* ---------- after the film ---------- */
+.after{position:relative;z-index:2;background:var(--ink)}
+.sec{min-height:min(92vh,900px);display:grid;align-content:center;padding:clamp(90px,12vh,160px) var(--pad);
+  border-top:1px solid rgb(244 241 234 / .08)}
+.sec .wrap{width:min(1180px,100%);margin:0 auto}
+.sec .wrap>*{opacity:0;transform:translateY(26px);
+  transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.sec.in .wrap>*{opacity:1;transform:none}
+.sec.in .wrap>*:nth-child(2){transition-delay:.09s}
+.sec.in .wrap>*:nth-child(3){transition-delay:.18s}
+.sec.in .wrap>*:nth-child(4){transition-delay:.27s}
+.kick{font-size:10px;letter-spacing:.3em;color:var(--amber);margin-bottom:26px}
+.sec h2{font-size:clamp(32px,5.4vw,76px);max-width:16ch}
+.sec .lead{margin-top:28px;font-size:clamp(16px,1.7vw,22px);line-height:1.55;
+  color:rgb(244 241 234 / .72);max-width:56ch}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-top:56px}
+.col{border-top:1px solid rgb(244 241 234 / .16);padding-top:22px}
+.col h3{font-size:22px;color:#fff;margin-bottom:10px}
+.col p{font-size:15px;line-height:1.65;color:rgb(244 241 234 / .62)}
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;
+  background:rgb(244 241 234 / .12);border:1px solid rgb(244 241 234 / .12);margin-top:52px}
+.spec div{background:var(--ink);padding:26px}
+.spec dt{font-size:10px;letter-spacing:.24em;color:rgb(244 241 234 / .5);margin-bottom:10px}
+.spec dd{margin:0;font-family:var(--display);font-size:26px;color:#fff}
+.note{margin-top:44px;padding:22px 26px;border-left:2px solid var(--amber);
+  font-size:14px;line-height:1.65;color:rgb(244 241 234 / .66);max-width:64ch}
+.cta{display:inline-flex;align-items:center;gap:12px;margin-top:44px;padding:18px 30px;
+  background:var(--amber);color:#1a1206;text-decoration:none;font-weight:600;font-size:15px;
+  border-radius:2px;box-shadow:0 10px 40px rgb(247 148 29 / .22);transition:transform .3s var(--ease),box-shadow .3s var(--ease)}
+.cta:hover{transform:translateY(-2px);box-shadow:0 16px 54px rgb(247 148 29 / .34)}
+footer{padding:60px var(--pad) 70px;border-top:1px solid rgb(244 241 234 / .08);
+  display:flex;flex-wrap:wrap;gap:22px;justify-content:space-between;align-items:center}
+footer small{font-size:12px;color:rgb(244 241 234 / .44);line-height:1.7}
+footer img{width:34px;opacity:.9}
+
+/* ---------- BNI content blocks ---------- */
+.hubwrap{margin-top:52px}
+.col .tag{display:block;font-size:10px;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--amber);margin-bottom:12px}
+.logowall{margin-top:52px;background:#fff;border-radius:16px;padding:clamp(20px,3vw,44px)}
+.logowall img{width:100%;height:auto;display:block}
+.badges{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:44px}
+.badge{display:flex;align-items:center;gap:12px;font-size:14px;color:rgb(244 241 234 / .78)}
+.badge img{width:42px;height:42px;flex:0 0 auto}
+.asklist{margin-top:48px;border-top:1px solid rgb(244 241 234 / .16)}
+.askrow{display:grid;grid-template-columns:92px 1fr;gap:clamp(16px,3vw,40px);align-items:start;
+  padding:clamp(22px,3vw,36px) 0;border-bottom:1px solid rgb(244 241 234 / .16)}
+.askrow em{font-style:normal;font-family:var(--body);font-weight:700;font-size:12px;
+  letter-spacing:.14em;color:var(--amber);padding-top:.5em}
+.askrow q{font-family:var(--display);font-weight:300;font-size:clamp(22px,3.2vw,42px);
+  line-height:1.12;color:#fff;quotes:"“" "”"}
+.askrow q small{display:block;margin-top:12px;font-family:var(--body);font-weight:400;
+  font-size:14px;line-height:1.55;color:rgb(244 241 234 / .58)}
+.closing h2 .hl{background:var(--amber);color:#1a1206;border-radius:4px;padding:0 .16em;
+  -webkit-box-decoration-break:clone;box-decoration-break:clone}
+.closing .quote{margin-top:34px;font-size:clamp(17px,1.9vw,23px);line-height:1.5;
+  color:rgb(244 241 234 / .82);max-width:60ch;padding-left:22px;border-left:2px solid var(--amber)}
+.sig{margin-top:48px;display:flex;align-items:center;gap:16px}
+.sig img{width:52px}
+.sig div{font-size:13px;line-height:1.55;color:rgb(244 241 234 / .58)}
+.sig b{display:block;font-family:var(--display);font-size:18px;color:#fff;font-weight:500}
+
+@media(max-width:860px){
+  .badges{grid-template-columns:1fr 1fr}
+  .askrow{grid-template-columns:1fr;gap:8px}
+  .cols{grid-template-columns:1fr}
+  .beat{max-width:none;right:var(--pad)}
+  #film{height:520vh}
+}
+@media(prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  .beat,.sec .wrap>*{opacity:1;transform:none}
+  .cue{display:none}
+}
+</style>
+</head>
+<body>
+
+<div id="loader"><div class="lw">
+  <div class="nm">Medic Alchemy</div>
+  <div class="bar"><i id="lbar"></i></div>
+  <div class="pct" id="lpct" style="margin-top:14px">0%</div>
+</div></div>
+
+<header class="chrome">
+  <a class="mk" href="#top"><img src="assets/logo-mark.webp" alt=""><b>Medic Alchemy</b></a>
+  <div class="depth">DEPTH <b id="depth">000</b></div>
+</header>
+
+<section id="film" id2="top">
+  <div id="sticky">
+    <canvas id="cv"></canvas>
+    <div id="grain"></div>
+    <div id="vig"></div>
+
+    <div class="hero" id="hero">
+      <div class="eyebrow">MEDIC ALCHEMY · BNI FEATURE</div>
+      <h1>Masalah sebenar bukan produk. Masalah sebenar ialah <em>supply</em>.</h1>
+      <p class="sub">Daripada ubat bulanan, sampai group klinik 10+ branch — Medic Alchemy bantu jadikan pembelian healthcare lebih reliable, lebih tersusun, dan lebih senang diulang.</p>
+      <div class="tags"><span>Reliable Supply</span><span>Trusted Service</span><span>Personalized Solutions</span></div>
+    </div>
+
+    <div class="beat" id="b1">
+      <span class="n">SITUASI I · SMALL WIN</span>
+      <h2>Direct customer yang beli ubat setiap bulan.</h2>
+      <p>Ubat kronik — darah tinggi, kencing manis, kolesterol, supplement. Yang memang repeat, bulan demi bulan.</p>
+    </div>
+
+    <div class="beat" id="b2">
+      <span class="n">SITUASI II · MID WIN</span>
+      <h2>Clinic atau farmasi yang cari supplier alternatif.</h2>
+      <p>Tak perlu tukar semua supplier. Satu quote sahaja sudah cukup untuk buka pintu.</p>
+    </div>
+
+    <div class="beat" id="b3">
+      <span class="n">SITUASI III · DREAM WIN</span>
+      <h2>Group clinic yang perlukan system, bukan beli ikut habit.</h2>
+      <p>Centralized purchasing dan weekly stock planning untuk 10+ branch.</p>
+    </div>
+
+    <div class="cue">SCROLL</div>
+  </div>
+</section>
+
+<div class="after">
+  <section class="sec">
+    <div class="wrap">
+      <div class="kick">LCD 3 · BAGAIMANA IA BERFUNGSI</div>
+      <h2>Satu titik pembelian. Empat hasil owner boleh nampak.</h2>
+      <p class="lead">Untuk group clinic yang nak reduce operation cost — centralized purchasing dan weekly stock planning, bukan lagi beli ikut habit.</p>
+      <div class="hubwrap">
+        <svg class="hubdiagram" viewBox="0 0 1200 660" style="width:100%;height:auto" role="img"
+             aria-label="Central purchasing hub. Branch A sells more with higher availability; Branch B slow-moving items are identified faster; weekly stock planning reduces stockouts and overstock; the owner gains cost visibility and profit control.">
+          <defs>
+            <style>
+              .c-ttl{font-family:Inter,sans-serif;font-weight:800;letter-spacing:.04em}
+              .c-body{font-family:Inter,sans-serif;font-size:15px;fill:rgb(255 255 255 / .62)}
+              .c-card{fill:rgb(255 255 255 / .05);stroke:rgb(255 255 255 / .16)}
+              .c-ic{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+            </style>
+          </defs>
+          <g stroke="#F7941D" stroke-width="2.4" fill="none" opacity=".92">
+            <path d="M410,120 C480,120 490,150 516,181"/>
+            <path d="M790,120 C720,120 710,150 684,181"/>
+            <path d="M410,420 C480,420 490,390 516,349"/>
+            <path d="M790,420 C720,420 710,390 684,349"/>
+          </g>
+          <g fill="#F7941D">
+            <circle cx="410" cy="120" r="5"/><circle cx="790" cy="120" r="5"/>
+            <circle cx="410" cy="420" r="5"/><circle cx="790" cy="420" r="5"/>
+          </g>
+          <circle cx="600" cy="265" r="132" fill="none" stroke="#2E3192" stroke-width="10" opacity=".55"/>
+          <circle cx="600" cy="265" r="124" fill="none" stroke="#F7941D" stroke-width="2.5" opacity=".85"/>
+          <circle cx="600" cy="265" r="118" fill="#fff"/>
+          <text class="c-ttl" x="600" y="243" text-anchor="middle" fill="#2E3192" font-size="27">CENTRAL</text>
+          <text class="c-ttl" x="600" y="273" text-anchor="middle" fill="#2E3192" font-size="27">PURCHASING</text>
+          <text x="600" y="300" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" fill="rgb(35 31 31 / .66)">Satu Hub. Pembelian Bijak.</text>
+          <text x="600" y="318" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" fill="rgb(35 31 31 / .66)">Stronger Business.</text>
+          <g><rect class="c-card" x="30" y="30" width="380" height="180" rx="18"/>
+            <circle cx="92" cy="86" r="26" fill="none" stroke="#F7941D" stroke-width="2" opacity=".7"/>
+            <g class="c-ic" stroke="#F7941D" transform="translate(78,72)">
+              <path d="M0,2 h4 l3,13 h15 l3,-9 h-18"/><circle cx="10" cy="21" r="2.2"/><circle cx="19" cy="21" r="2.2"/>
+            </g>
+            <text class="c-ttl" x="134" y="80" fill="#fff" font-size="21">BRANCH A</text>
+            <text class="c-ttl" x="134" y="107" fill="#F7941D" font-size="21">SOLD MORE</text>
+            <line x1="134" y1="122" x2="188" y2="122" stroke="#F7941D" stroke-width="3" opacity=".8"/>
+            <text class="c-body" x="134" y="152">Higher availability,</text>
+            <text class="c-body" x="134" y="174">more sales achieved.</text>
+          </g>
+          <g><rect class="c-card" x="790" y="30" width="380" height="180" rx="18"/>
+            <circle cx="852" cy="86" r="26" fill="none" stroke="#AEB4EC" stroke-width="2" opacity=".7"/>
+            <g class="c-ic" stroke="#AEB4EC" transform="translate(838,72)">
+              <circle cx="14" cy="14" r="13"/><path d="M14,7 v7 l5,4"/>
+            </g>
+            <text class="c-ttl" x="894" y="80" fill="#fff" font-size="21">BRANCH B</text>
+            <text class="c-ttl" x="894" y="107" fill="#AEB4EC" font-size="21">SLOW MOVING</text>
+            <line x1="894" y1="122" x2="948" y2="122" stroke="#AEB4EC" stroke-width="3" opacity=".8"/>
+            <text class="c-body" x="894" y="152">Identify slow items,</text>
+            <text class="c-body" x="894" y="174">take action faster.</text>
+          </g>
+          <g><rect class="c-card" x="30" y="330" width="380" height="180" rx="18"/>
+            <circle cx="92" cy="386" r="26" fill="none" stroke="#AEB4EC" stroke-width="2" opacity=".7"/>
+            <g class="c-ic" stroke="#AEB4EC" transform="translate(79,372)">
+              <rect x="2" y="2" width="22" height="26" rx="3"/><path d="M9,2 h8 v5 h-8 z"/><path d="M8,17 l4,4 l7,-8"/>
+            </g>
+            <text class="c-ttl" x="134" y="380" fill="#fff" font-size="21">WEEKLY</text>
+            <text class="c-ttl" x="134" y="407" fill="#AEB4EC" font-size="21">STOCK PLANNING</text>
+            <line x1="134" y1="422" x2="188" y2="422" stroke="#AEB4EC" stroke-width="3" opacity=".8"/>
+            <text class="c-body" x="134" y="452">Plan better, reduce</text>
+            <text class="c-body" x="134" y="474">stockouts &amp; overstock.</text>
+          </g>
+          <g><rect class="c-card" x="790" y="330" width="380" height="180" rx="18"/>
+            <circle cx="852" cy="386" r="26" fill="none" stroke="#F7941D" stroke-width="2" opacity=".7"/>
+            <g class="c-ic" stroke="#F7941D" transform="translate(840,371)">
+              <path d="M18,7 a6,5 0 0 0 -6,-4 h-2 a5,5 0 0 0 0,10 h2 a5,5 0 0 1 0,10 h-2 a6,5 0 0 1 -6,-4"/><path d="M11,0 v30"/>
+            </g>
+            <text class="c-ttl" x="894" y="380" fill="#fff" font-size="21">OWNER</text>
+            <text class="c-ttl" x="894" y="407" fill="#F7941D" font-size="21">COST VISIBILITY</text>
+            <line x1="894" y1="422" x2="948" y2="422" stroke="#F7941D" stroke-width="3" opacity=".8"/>
+            <text class="c-body" x="894" y="452">Better insight,</text>
+            <text class="c-body" x="894" y="474">stronger profit control.</text>
+          </g>
+          <line x1="30" y1="558" x2="1170" y2="558" stroke="rgb(255 255 255 / .16)" stroke-width="1"/>
+          <g font-size="17" class="c-ttl">
+            <g class="c-ic" stroke="#AEB4EC" transform="translate(56,592)"><circle cx="11" cy="11" r="10"/><circle cx="11" cy="11" r="4"/></g>
+            <text x="100" y="597" fill="#fff">BETTER</text><text x="100" y="619" fill="#AEB4EC">DECISIONS</text>
+            <g class="c-ic" stroke="#F7941D" transform="translate(346,592)"><path d="M2,20 v-7 M9,20 v-12 M16,20 v-17"/><path d="M0,22 h20"/></g>
+            <text x="390" y="597" fill="#fff">IMPROVED</text><text x="390" y="619" fill="#F7941D">EFFICIENCY</text>
+            <g class="c-ic" stroke="#AEB4EC" transform="translate(646,592)"><path d="M11,1 l9,4 v8 c0,6 -4,9 -9,11 c-5,-2 -9,-5 -9,-11 v-8 z"/><path d="M7,12 l3,3 l6,-6"/></g>
+            <text x="690" y="597" fill="#fff">REDUCED</text><text x="690" y="619" fill="#AEB4EC">RISKS</text>
+            <g class="c-ic" stroke="#F7941D" transform="translate(936,594)"><circle cx="8" cy="10" r="7"/><circle cx="19" cy="10" r="7"/></g>
+            <text x="980" y="597" fill="#fff">STRONGER</text><text x="980" y="619" fill="#F7941D">TOGETHER</text>
+          </g>
+          <g stroke="rgb(255 255 255 / .14)" stroke-width="1">
+            <line x1="316" y1="580" x2="316" y2="628"/><line x1="616" y1="580" x2="616" y2="628"/><line x1="906" y1="580" x2="906" y2="628"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <div class="kick">STRATEGIC PARTNERS &amp; CLIENTS</div>
+      <h2>Who already buys this way.</h2>
+      <p class="lead">Clinics, pharmacies, veterinary practices, hospitals and institutions across Negeri Sembilan and beyond.</p>
+      <div class="logowall">
+        <img src="assets/partners.webp" alt="Partners and clients including Poliklinik Amalmedik, Klinik AWFA, KPA Healthcare Klinik Anda 24 Jam, Klinik Al Fatih Seremban 2, Kaisar Pharmacy, Puteri Oasis Veterinary Clinic, Norman Vet Clinic, UiTM Hospital Al-Sultan Abdullah, Kementerian Kesihatan Malaysia, Majlis Agama Islam Negeri Sembilan, Ideal Nauticare, Foresight Choice Malaysia and TheLorry.com" loading="lazy" width="2000" height="961">
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <div class="kick">CREDIBILITY</div>
+      <h2>Why this ask makes sense for Medic Alchemy.</h2>
+      <div class="cols">
+        <div class="col"><span class="tag">Established</span><h3>Since 2017, Seremban.</h3><p>Operates across retail, wholesale, and e-commerce channels.</p></div>
+        <div class="col"><span class="tag">Supply focus</span><h3>Healthcare distribution partner.</h3><p>Medicines, medical disposables, rehabilitation products, and healthcare support products.</p></div>
+        <div class="col"><span class="tag">Position</span><h3>Reliable Supply. Trusted Service.</h3><p>The ask focuses on recurring supply problems, not vague “anyone needs products.”</p></div>
+      </div>
+      <div class="badges">
+        <div class="badge"><img src="assets/badge-01-cold-chain.webp" alt="">Cold-chain handling</div>
+        <div class="badge"><img src="assets/badge-02-licensed-supply.webp" alt="">Licensed supply</div>
+        <div class="badge"><img src="assets/badge-03-nationwide-delivery.webp" alt="">Nationwide delivery</div>
+        <div class="badge"><img src="assets/badge-04-veterinary-care.webp" alt="">Veterinary range</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <div class="kick">FINAL ASK</div>
+      <h2>Kalau dengar tiga ayat ni, ingat Medic Alchemy.</h2>
+      <div class="asklist">
+        <div class="askrow"><em>LCD 1</em><q>Saya beli ubat ni tiap-tiap bulan.<small>Direct customer, monthly medication, cat owner looking for product or medicine support.</small></q></div>
+        <div class="askrow"><em>LCD 2</em><q>Clinic kami nak compare harga atau cari alternative supplier.<small>Small clinic or pharmacy looking for an alternative wholesaler.</small></q></div>
+        <div class="askrow"><em>LCD 3</em><q>Kami ada banyak branch, purchasing susah control. Ada masa rugi sebab overstock.<small>Group GP, vet, or dental clinic with 10+ branches.</small></q></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec closing">
+    <div class="wrap">
+      <div class="kick">CLOSING LINE</div>
+      <h2>Ubat bulanan. Clinic cari supplier alternatif. Group clinic nak reduce cost ubat. <span class="hl">Introduce Anas.</span></h2>
+      <p class="quote">“Saya kenal Anas daripada Medic Alchemy. Dia boleh bantu dari segi supply ubat dan healthcare product — dari customer biasa sampai group clinic.”</p>
+      <div class="sig">
+        <img src="assets/logo-mark.webp" alt="">
+        <div><b>Medic Alchemy</b>Integrated healthcare supply partner · Seremban, since 2017<br>Reliable Supply. Trusted Service. Personalized Solutions.</div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <img src="assets/logo-mark.webp" alt="Medic Alchemy">
+    <small>Medic Alchemy Sdn. Bhd. · Seremban, Malaysia<br>Reliable Supply. Trusted Service. Personalized Solutions.</small>
+    <small>Backdrop is a Medic Alchemy brand film.<br>The company's business is healthcare supply &amp; distribution.</small>
+  </footer>
+</div>
+
+<script src="https://unpkg.com/lenis@1.1.20/dist/lenis.min.js"></script>
+<script>
+/* ---------------- canvas film scrubber ----------------
+   Pre-extracted JPEGs on a canvas, never <video currentTime> scrubbing.
+   ImageBitmap sliding window keeps decode off the main thread so each draw is a blit. */
+const FRAME_COUNT = 361;
+const FRAME_DIR   = 'frames/';
+const pad = n => String(n).padStart(4,'0');
+const src = i => FRAME_DIR + 'f_' + pad(i+1) + '.jpg';
+
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d', {alpha:false});
+const images = new Array(FRAME_COUNT), bitmaps = new Map(), decoding = new Set();
+let bmpCenter = -999, current = 0, target = 0, ready = false;
+
+const AHEAD = 48, KEEP = 80;              // ~2s ahead at 24fps; window sized in seconds of film
+const JUMP  = new URLSearchParams(location.search).get('jump');
+if (JUMP !== null) history.scrollRestoration = 'manual';
+
+function fit(){
+  const dpr = Math.min(devicePixelRatio || 1, 1.5);
+  cv.width  = Math.round(innerWidth  * dpr);
+  cv.height = Math.round(innerHeight * dpr);
+}
+addEventListener('resize', () => { fit(); draw(current); });
+fit();
+
+function nearest(i){
+  if (bitmaps.has(i)) return bitmaps.get(i);
+  for (let d=1; d<=60; d++){
+    if (bitmaps.has(i-d)) return bitmaps.get(i-d);
+    if (bitmaps.has(i+d)) return bitmaps.get(i+d);
+  }
+  return null;
+}
+function draw(idx){
+  const b = nearest(Math.round(idx));
+  if (!b) return;
+  const cw=cv.width, ch=cv.height, s=Math.max(cw/b.width, ch/b.height);
+  const w=b.width*s, h=b.height*s;
+  ctx.drawImage(b, (cw-w)/2, (ch-h)/2, w, h);
+}
+function ensureBitmaps(center){
+  if (Math.abs(center - bmpCenter) < 3) return;
+  bmpCenter = center;
+  const lo = Math.max(0, center-AHEAD), hi = Math.min(FRAME_COUNT-1, center+AHEAD);
+  for (let i=lo; i<=hi; i++){
+    if (bitmaps.has(i) || decoding.has(i) || !images[i]) continue;
+    decoding.add(i);
+    createImageBitmap(images[i]).then(b => {
+      decoding.delete(i);
+      if (Math.abs(i-bmpCenter) > KEEP){ b.close(); return; }
+      bitmaps.set(i,b);
+    }).catch(()=>decoding.delete(i));
+  }
+  for (const [i,b] of bitmaps){ if (Math.abs(i-bmpCenter) > KEEP){ b.close(); bitmaps.delete(i); } }
+}
+
+/* concurrency-capped pump; never queue the whole film at once */
+let loaded = 0, cursor = 0, inflight = 0;
+const bar = document.getElementById('lbar'), pct = document.getElementById('lpct');
+function pump(){
+  while (inflight < 10 && cursor < FRAME_COUNT){
+    const i = cursor++; inflight++;
+    const im = new Image();
+    im.decoding = 'async';
+    im.onload = im.onerror = () => {
+      images[i] = im.naturalWidth ? im : null;
+      inflight--; loaded++;
+      const p = Math.round(loaded/FRAME_COUNT*100);
+      bar.style.width = p + '%'; pct.textContent = p + '%';
+      // A frame that lands INSIDE the current window must invalidate the window, or it is
+      // never decoded. ensureBitmaps() early-returns while the playhead is still, so at
+      // scroll 0 the guard latched on the first (nearly empty) pass and the opening frame
+      // was never drawn — the page rendered black until the user scrolled.
+      if (images[i] && Math.abs(i - bmpCenter) <= AHEAD) {
+        bmpCenter = -999;
+        ensureBitmaps(Math.round(current));
+      }
+      if (loaded === 60) start();
+      pump();
+    };
+    im.src = src(i);
+  }
+}
+let started = false;
+function start(){
+  if (started) return; started = true;
+  ensureBitmaps(0);
+  setTimeout(() => {
+    draw(0);
+    document.getElementById('loader').classList.add('gone');
+    ready = true;
+  }, 120);
+}
+pump();
+
+/* ---------------- smooth scroll (Lenis) ----------------
+   Smooths the document scroll itself, so the beats, the content sections AND the canvas
+   playhead all ride on eased input instead of raw wheel notches. The screenshot harness
+   drives scroll through window.lenis, so it must be exposed. */
+let lenis = null;
+if (window.Lenis && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+  lenis = new Lenis({ lerp:0.10, smoothWheel:true, wheelMultiplier:1, touchMultiplier:1.4 });
+  window.lenis = lenis;
+}
+
+/* ---------------- scroll → playhead ---------------- */
+const film = document.getElementById('film');
+const beats = [
+  {el:document.getElementById('b1'), a:.06, b:.30},
+  {el:document.getElementById('b2'), a:.36, b:.62},
+  {el:document.getElementById('b3'), a:.70, b:.96}
+];
+const hero = document.getElementById('hero'), depthEl = document.getElementById('depth');
+const vig  = document.getElementById('vig');
+
+function progress(){
+  const total = film.offsetHeight - innerHeight;
+  return total > 0 ? Math.min(1, Math.max(0, -film.getBoundingClientRect().top / total)) : 0;
+}
+function tick(now){
+  if (lenis) lenis.raf(now);                       // one rAF drives both Lenis and the film
+  const p = progress();
+  target = p * (FRAME_COUNT - 1);
+  // Input is already eased by Lenis, so the playhead can track tightly without feeling
+  // floaty (a low lerp on top of Lenis reads as lag). 0.2 keeps it crisp.
+  current += (target - current) * 0.20;
+  const idx = Math.round(current);
+  ensureBitmaps(idx);
+  draw(current);
+
+  depthEl.textContent = String(Math.round(p * 100)).padStart(3,'0');
+  hero.style.opacity = String(Math.max(0, 1 - p/0.10));
+  hero.style.transform = 'translateY(' + (-p*90) + 'px)';
+  vig.style.opacity = String(0.22 + Math.min(1, p/0.18) * 0.78);
+  for (const bt of beats) bt.el.classList.toggle('on', p >= bt.a && p <= bt.b);
+
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* arrival motion for the sections under the film */
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }
+}), {rootMargin:'0px 0px -12% 0px', threshold:.12});
+document.querySelectorAll('.sec').forEach(s => io.observe(s));
+setTimeout(() => { if(!document.querySelector('.sec.in')) document.querySelectorAll('.sec').forEach(s=>s.classList.add('in')); }, 2500);
+
+/* dev contract for the screenshot harness */
+function settle(){
+  if (JUMP !== null){
+    if (lenis) lenis.scrollTo(+JUMP || 0, {immediate:true}); else scrollTo(0, +JUMP || 0);
+    const p = progress();
+    current = target = p * (FRAME_COUNT - 1);
+    ensureBitmaps(Math.round(current));
+    setTimeout(() => { draw(current); window.__ready = true; }, 700);
+  } else {
+    window.__ready = true;
+  }
+}
+addEventListener('load', () => setTimeout(settle, 900));
+</script>
+</body>
+</html>
